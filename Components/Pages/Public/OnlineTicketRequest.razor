@@ -1,0 +1,215 @@
+@page "/online-ticket/{Token:guid}"
+@inject TicketService TicketService
+
+<PageTitle>Formularz zgłoszenia</PageTitle>
+
+@if (!_ready)
+{
+    <p>Ładowanie...</p>
+}
+else if (!string.IsNullOrWhiteSpace(_error) && _invite is null)
+{
+    <div class="online-ticket-shell">
+        <section class="panel-card form-section-card">
+            <h1>Formularz zgłoszenia</h1>
+            <p>@_error</p>
+        </section>
+    </div>
+}
+else if (_submitted)
+{
+    <div class="online-ticket-shell">
+        <section class="panel-card form-section-card">
+            <h1>Dziękujemy</h1>
+            <p>@_message</p>
+        </section>
+    </div>
+}
+else
+{
+    <div class="online-ticket-shell">
+        <div class="section-header">
+            <div>
+                <h1>Formularz zgłoszenia serwisowego</h1>
+                <p>Wypełnij dane sprzętu i opisz problem. Zgłoszenie trafi do kolejki diagnozy.</p>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(_error))
+        {
+            <div class="panel-card knowledge-feedback error">@_error</div>
+        }
+
+        <EditForm Model="_model" OnValidSubmit="Submit" FormName="online-ticket-request">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="form-split-grid">
+                <section class="panel-card form-section-card">
+                    <h2 class="form-section-title">Dane klienta</h2>
+                    <div class="form-grid">
+                        <div>
+                            <label>Email</label>
+                            <input class="form-control" value="@_model.CustomerEmail" readonly />
+                        </div>
+                        <div class="phone-fields-grid">
+                            <div>
+                                <label>Prefiks</label>
+                                <div class="phone-prefix-input">
+                                    <span>+</span>
+                                    <input class="form-control" maxlength="3" inputmode="numeric" @bind="_model.CustomerPhonePrefix" @bind:event="oninput" />
+                                </div>
+                            </div>
+                            <div>
+                                <label>Telefon</label>
+                                <input class="form-control" maxlength="9" inputmode="numeric" @bind="_model.CustomerPhone" @bind:event="oninput" />
+                            </div>
+                        </div>
+                        <div>
+                            <label>Hasło do laptopa</label>
+                            <input class="form-control" @bind="_model.LaptopPassword" @bind:event="oninput" />
+                        </div>
+                    </div>
+                </section>
+
+                <section class="panel-card form-section-card">
+                    <h2 class="form-section-title">Dane o urządzeniu</h2>
+                    <div class="form-grid">
+                        <div>
+                            <label>Marka</label>
+                            <input class="form-control" @bind="_model.Brand" @bind:event="oninput" />
+                        </div>
+                        <div>
+                            <label>Model</label>
+                            <input class="form-control" @bind="_model.Model" @bind:event="oninput" />
+                        </div>
+                        <div>
+                            <label>Numer seryjny</label>
+                            <input class="form-control" @bind="_model.SerialNumber" @bind:event="oninput" />
+                        </div>
+                        <div class="online-ticket-date-field">
+                            <label>Data przyjęcia</label>
+                            <input class="form-control online-ticket-date-placeholder"
+                                   placeholder="Datę uzupełni pracownik podczas fizycznego przyjęcia sprzętu"
+                                   readonly />
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <section class="panel-card form-section-card mt-4">
+                <h2 class="form-section-title">Opis problemu</h2>
+                <div class="detail-grid ticket-detail-pair-grid">
+                    <div>
+                        <label>Opis usterki</label>
+                        <textarea class="form-control" @bind="_model.IssueDescription" @bind:event="oninput"></textarea>
+                    </div>
+                    <div>
+                        <label>Uwagi</label>
+                        <textarea class="form-control" @bind="_model.CustomerRemarks" @bind:event="oninput"></textarea>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel-card form-section-card mt-4">
+                <h2 class="form-section-title">Pliki</h2>
+                <label class="btn btn-outline-dark ticket-file-picker" for="online-ticket-photo-files">Wybierz pliki</label>
+                <InputFile id="online-ticket-photo-files" class="visually-hidden" OnChange="HandleFiles" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/heic,image/heif,image/tiff,.jpg,.jpeg,.png,.webp,.gif,.bmp,.heic,.heif,.tif,.tiff" />
+                <small class="text-secondary">@GetSelectedFilesLabel()</small>
+                <small class="text-secondary">Do 10 zdjęć, maksymalnie 10 MB na plik.</small>
+            </section>
+
+            <button class="btn btn-danger mt-4" type="submit" disabled="@_submitting">
+                @(_submitting ? "Wysyłanie..." : "Wyślij zgłoszenie")
+            </button>
+        </EditForm>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Token { get; set; }
+
+    private bool _ready;
+    private bool _submitted;
+    private bool _submitting;
+    private string? _message;
+    private string? _error;
+    private OnlineTicketInvite? _invite;
+    private OnlineTicketFormModel _model = new();
+    private IReadOnlyList<IBrowserFile> _files = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _invite = await TicketService.GetOnlineTicketInviteAsync(Token);
+        if (_invite is null)
+        {
+            _error = "Ten link nie istnieje albo jest nieprawidłowy.";
+        }
+        else if (_invite.UsedAt.HasValue)
+        {
+            _error = "Ten link został już wykorzystany.";
+            _invite = null;
+        }
+        else if (_invite.ExpiresAt < DateTime.Now)
+        {
+            _error = "Ten link wygasł. Skontaktuj się z serwisem, żeby otrzymać nowy.";
+            _invite = null;
+        }
+        else
+        {
+            _model.CustomerEmail = _invite.Email;
+        }
+
+        _ready = true;
+    }
+
+    private void HandleFiles(InputFileChangeEventArgs args)
+    {
+        if (args.FileCount > Mayday.Services.TicketService.MaxAttachmentFiles)
+        {
+            _files = [];
+            _error = $"Możesz dodać maksymalnie {Mayday.Services.TicketService.MaxAttachmentFiles} zdjęć naraz.";
+            return;
+        }
+
+        _error = null;
+        _files = args.GetMultipleFiles(Mayday.Services.TicketService.MaxAttachmentFiles);
+    }
+
+    private string GetSelectedFilesLabel()
+    {
+        return _files.Count switch
+        {
+            0 => "Nie wybrano plików.",
+            _ => $"Liczba wybranych plików: {_files.Count}."
+        };
+    }
+
+    private async Task Submit()
+    {
+        _submitting = true;
+        _error = null;
+
+        try
+        {
+            var result = await TicketService.CreateTicketFromOnlineInviteAsync(Token, _model, _files);
+            if (result.Success)
+            {
+                _submitted = true;
+                _message = result.Message;
+            }
+            else
+            {
+                _error = result.Message;
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+}

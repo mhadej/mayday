@@ -1,0 +1,60 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+
+<div class="page-shell @(HideNavigation ? "login-page-shell" : string.Empty)">
+    @if (!HideNavigation)
+    {
+        <aside class="sidebar">
+            <NavMenu />
+        </aside>
+    }
+
+    <main class="main-content @(CenterMainContent ? "main-content-centered" : string.Empty)">
+        <div class="content-frame @(UseWideContent ? "content-frame-wide" : "content-frame-narrow")">
+            @Body
+        </div>
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Wystąpił błąd aplikacji.
+    <a href="." class="reload">Odśwież</a>
+    <span class="dismiss">x</span>
+</div>
+
+@code {
+    private string CurrentPath => Navigation.ToBaseRelativePath(Navigation.Uri).Trim('/').ToLowerInvariant();
+
+    private bool HideNavigation
+    {
+        get
+        {
+            return IsLoginPage
+                || IsClientPage
+                || IsPrintPage
+                || IsPublicPage;
+        }
+    }
+
+    private bool UseWideContent
+    {
+        get
+        {
+            return HideNavigation || CurrentPath == "staff/kanban";
+        }
+    }
+
+    private bool CenterMainContent => IsLoginPage;
+
+    private bool IsLoginPage =>
+        CurrentPath is "" or "login-client" or "login-admin" or "client/login" or "staff/login";
+
+    private bool IsClientPage =>
+        CurrentPath == "client" || CurrentPath.StartsWith("client/ticket/");
+
+    private bool IsPrintPage =>
+        CurrentPath.StartsWith("staff/ticket/") && CurrentPath.Contains("/print/");
+
+    private bool IsPublicPage =>
+        CurrentPath.StartsWith("online-ticket/") || CurrentPath.StartsWith("upload/");
+}

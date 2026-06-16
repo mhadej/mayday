@@ -1,0 +1,73 @@
+@page "/upload/{Token:guid}"
+@inject TicketService TicketService
+
+<PageTitle>Dodawanie zdjęć</PageTitle>
+
+@if (_ticket is null)
+{
+    <p>Nie znaleziono zgłoszenia dla tego linku.</p>
+}
+else
+{
+    <h1>Dodaj zdjęcia do zgłoszenia @_ticket.TicketCode</h1>
+    <p>Sprzęt: @_ticket.Brand @_ticket.Model</p>
+
+    @if (!string.IsNullOrWhiteSpace(_message))
+    {
+        <div class="alert @(_messageIsError ? "alert-danger" : "alert-success")">@_message</div>
+    }
+
+    <InputFile OnChange="HandleFiles" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/heic,image/heif,image/tiff,.jpg,.jpeg,.png,.webp,.gif,.bmp,.heic,.heif,.tif,.tiff" />
+    <small class="text-secondary d-block mt-2">Do 10 zdjęć, maksymalnie 10 MB na plik.</small>
+    <button class="btn btn-danger mt-3" @onclick="Upload">Wyślij zdjęcia</button>
+}
+
+@code {
+    [Parameter] public Guid Token { get; set; }
+
+    private ServiceTicket? _ticket;
+    private IReadOnlyList<IBrowserFile> _files = [];
+    private string? _message;
+    private bool _messageIsError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _ticket = await TicketService.GetTicketByTokenAsync(Token);
+    }
+
+    private void HandleFiles(InputFileChangeEventArgs args)
+    {
+        if (args.FileCount > Mayday.Services.TicketService.MaxAttachmentFiles)
+        {
+            _files = [];
+            _messageIsError = true;
+            _message = $"Możesz dodać maksymalnie {Mayday.Services.TicketService.MaxAttachmentFiles} zdjęć naraz.";
+            return;
+        }
+
+        _message = null;
+        _messageIsError = false;
+        _files = args.GetMultipleFiles(Mayday.Services.TicketService.MaxAttachmentFiles);
+    }
+
+    private async Task Upload()
+    {
+        if (_ticket is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await TicketService.AddAttachmentsAsync(_ticket.Id, _files, false, "Klient");
+            _files = [];
+            _messageIsError = false;
+            _message = "Zdjęcia zostały dodane.";
+        }
+        catch (InvalidOperationException ex)
+        {
+            _messageIsError = true;
+            _message = ex.Message;
+        }
+    }
+}

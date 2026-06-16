@@ -1,0 +1,58 @@
+@inject AppSession Session
+@inject NavigationManager Navigation
+
+@if (_ready && Session.Current.IsEmployee)
+{
+    <div class="brand-box">
+        <div class="brand-row">
+            <img class="brand-logo" src="/favicon.png" alt="Mayday" />
+            <div>
+                <a class="brand-link" href="/staff">Mayday</a>
+                <p class="small text-secondary mb-0">System obsługi zgłoszeń serwisowych</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="user-box">
+        <strong>Witaj, @Session.Current.DisplayName</strong>
+    </div>
+
+    <div class="nav-stack">
+        <div class="nav-group">
+            <NavLink class="nav-tile nav-tile-diagnosis" href="/staff" Match="NavLinkMatch.All">Zgłoszenia</NavLink>
+        </div>
+        <div class="nav-group">
+            <NavLink class="nav-tile nav-tile-primary" href="/staff/new">Nowe zgłoszenie</NavLink>
+            <NavLink class="nav-tile nav-tile-primary" href="/staff/new-email">Zgłoszenie E-Mail</NavLink>
+        </div>
+        <div class="nav-group">
+            <NavLink class="nav-tile" href="/staff/kanban">Tablice Kanban</NavLink>
+            <NavLink class="nav-tile" href="/staff/knowledge">Know-How</NavLink>
+            @if (Session.Current.IsAdmin)
+            {
+                <NavLink class="nav-tile" href="/staff/users">Użytkownicy</NavLink>
+                <NavLink class="nav-tile" href="/staff/stats">Statystyki</NavLink>
+                <NavLink class="nav-tile" href="/staff/settings">Ustawienia</NavLink>
+            }
+        </div>
+        <div class="nav-group nav-group-last">
+            <button class="nav-tile nav-button nav-logout" @onclick="Logout">Wyloguj się</button>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _ready;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.EnsureLoadedAsync();
+        _ready = true;
+    }
+
+    private async Task Logout()
+    {
+        await Session.LogoutAsync();
+        Navigation.NavigateTo("/login-admin");
+    }
+}

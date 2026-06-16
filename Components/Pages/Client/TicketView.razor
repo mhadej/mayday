@@ -1,0 +1,128 @@
+@page "/client/ticket/{Id:int}"
+@inject AppSession Session
+@inject TicketService TicketService
+@inject NavigationManager Navigation
+
+<PageTitle>Szczegóły zgłoszenia</PageTitle>
+
+<div class="client-portal-shell">
+    @if (!_ready)
+    {
+        <p>Ładowanie...</p>
+    }
+    else if (_ticket is null)
+    {
+        <p>Nie znaleziono zgłoszenia.</p>
+    }
+    else
+    {
+        <div class="client-header client-surface-card">
+            <div class="brand-row">
+                <img class="brand-logo" src="/favicon.png" alt="Mayday" />
+                <div>
+                    <div class="brand-link">Mayday</div>
+                    <p class="mb-0 text-secondary">Status zgłoszenia serwisowego</p>
+                </div>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                <a class="btn btn-outline-dark" href="/client">Wróć do listy</a>
+                <button class="btn btn-outline-secondary" @onclick="Logout">Wyloguj</button>
+            </div>
+        </div>
+
+        <div class="client-surface-card client-page-heading">
+            <h1 class="mb-0">@_ticket.TicketCode</h1>
+        </div>
+
+        <div class="detail-grid">
+            <section class="panel-card client-detail-card">
+                <h2>Dane zgłoszenia</h2>
+                <p><strong>Telefon:</strong> @_ticket.Customer.PhoneNumber</p>
+                <p><strong>Email:</strong> @(_ticket.Customer.Email ?? "-")</p>
+                <p><strong>Sprzęt:</strong> @_ticket.Brand @_ticket.Model</p>
+                <p><strong>Opis usterki:</strong> @_ticket.IssueDescription</p>
+                <p><strong>Data przyjęcia:</strong> @_ticket.ReceivedAt.ToString("dd.MM.yyyy")</p>
+                <p><strong>Data realizacji:</strong> @(_ticket.ExpectedCompletionDate?.ToString("dd.MM.yyyy") ?? "-")</p>
+            </section>
+
+            <section class="panel-card client-detail-card">
+                <h2>Zdjęcia</h2>
+                <div class="attachment-grid client-attachment-grid">
+                    @foreach (var attachment in _ticket.Attachments.Where(x => x.IsVisibleToClient))
+                    {
+                        <div class="attachment-card attachment-client-visible">
+                            <button class="attachment-preview-button" type="button" @onclick="() => OpenAttachmentPreview(attachment)">
+                                <img src="@attachment.StoredPath" alt="@attachment.OriginalFileName" />
+                            </button>
+                            <small>@attachment.OriginalFileName</small>
+                        </div>
+                    }
+                </div>
+            </section>
+        </div>
+
+        <section class="panel-card client-detail-card mt-4">
+            <h2>Notatki od serwisu</h2>
+            @foreach (var note in _ticket.Notes.Where(x => x.IsVisibleToClient).OrderByDescending(x => x.CreatedAt))
+            {
+                <div class="note-card client-note-card">
+                    <strong>@note.Author</strong>
+                    <div class="text-secondary">@note.CreatedAt.ToString("dd.MM.yyyy HH:mm")</div>
+                    <p class="note-content mb-0 mt-2">@note.Content</p>
+                </div>
+            }
+        </section>
+
+        @if (_previewAttachment is not null)
+        {
+            <div class="modal-overlay attachment-lightbox" @onclick="CloseAttachmentPreview">
+                <div class="attachment-lightbox-content" @onclick:stopPropagation="true">
+                    <button class="btn btn-outline-secondary attachment-lightbox-close" type="button" @onclick="CloseAttachmentPreview">Zamknij</button>
+                    <img src="@_previewAttachment.StoredPath" alt="@_previewAttachment.OriginalFileName" />
+                    <div class="text-secondary mt-2">@_previewAttachment.OriginalFileName</div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private bool _ready;
+    private ServiceTicket? _ticket;
+    private TicketAttachment? _previewAttachment;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.EnsureLoadedAsync();
+        _ready = true;
+        if (!Session.Current.IsCustomer)
+        {
+            Navigation.NavigateTo("/login-client");
+            return;
+        }
+
+        _ticket = await TicketService.GetTicketAsync(Id);
+        if (_ticket?.CustomerId != Session.Current.CustomerId)
+        {
+            Navigation.NavigateTo("/client");
+        }
+    }
+
+    private async Task Logout()
+    {
+        await Session.LogoutAsync();
+        Navigation.NavigateTo("/login-client");
+    }
+
+    private void OpenAttachmentPreview(TicketAttachment attachment)
+    {
+        _previewAttachment = attachment;
+    }
+
+    private void CloseAttachmentPreview()
+    {
+        _previewAttachment = null;
+    }
+}

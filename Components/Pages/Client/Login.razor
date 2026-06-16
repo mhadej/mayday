@@ -1,0 +1,79 @@
+@page "/"
+@page "/login-client"
+@page "/client/login"
+@inject AppSession Session
+@inject NavigationManager Navigation
+
+<PageTitle>Logowanie klienta</PageTitle>
+
+<div class="login-shell">
+    <div class="login-box">
+        <p class="login-kicker">Mayday</p>
+        <h1 class="login-heading">Sprawdź status swojego zgłoszenia</h1>
+        <p class="client-login-description text-secondary mb-4">Zaloguj się numerem telefonu i hasłem otrzymanym przy przyjęciu sprzętu.</p>
+
+        <EditForm Model="_model" OnValidSubmit="HandleLogin">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="form-card">
+                <div class="phone-fields-grid">
+                    <div>
+                        <label>Prefiks</label>
+                        <div class="phone-prefix-input">
+                            <span>+</span>
+                            <input class="form-control" maxlength="3" inputmode="numeric" @bind="_model.PhonePrefix" @bind:event="oninput" />
+                        </div>
+                    </div>
+                    <div>
+                        <label>Telefon</label>
+                        <input class="form-control" maxlength="9" inputmode="numeric" @bind="_model.Phone" @bind:event="oninput" />
+                    </div>
+                </div>
+
+                <label>Hasło</label>
+                <input class="form-control" type="password" @bind="_model.Password" @bind:event="oninput" />
+
+                @if (!string.IsNullOrWhiteSpace(_error))
+                {
+                    <p class="text-danger mt-2">@_error</p>
+                }
+
+                <button class="btn btn-dark mt-3 w-100" type="submit">Zaloguj</button>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    private LoginModel _model = new();
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.EnsureLoadedAsync();
+        if (Session.Current.IsCustomer)
+        {
+            Navigation.NavigateTo("/client");
+        }
+    }
+
+    private async Task HandleLogin()
+    {
+        var success = await Session.LoginCustomerAsync(_model.PhonePrefix, _model.Phone, _model.Password);
+        if (!success)
+        {
+            _error = "Niepoprawny login lub hasło.";
+            return;
+        }
+
+        Navigation.NavigateTo("/client");
+    }
+
+    private class LoginModel
+    {
+        public string PhonePrefix { get; set; } = PhoneNumberHelper.DefaultPrefix;
+        public string Phone { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+    }
+}

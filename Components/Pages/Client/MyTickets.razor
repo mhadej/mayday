@@ -1,0 +1,81 @@
+@page "/client"
+@inject AppSession Session
+@inject TicketService TicketService
+@inject NavigationManager Navigation
+
+<PageTitle>Panel klienta</PageTitle>
+
+<div class="client-portal-shell">
+    @if (!_ready)
+    {
+        <p>Ładowanie...</p>
+    }
+    else if (!Session.Current.IsCustomer)
+    {
+        <div class="hero-card">
+            <h1>Panel klienta</h1>
+            <p>Zaloguj się numerem telefonu i hasłem otrzymanym przy przyjęciu zgłoszenia.</p>
+            <a class="btn btn-dark" href="/login-client">Przejdź do logowania</a>
+        </div>
+    }
+    else
+    {
+        <div class="client-header client-surface-card">
+            <div class="brand-row">
+                <img class="brand-logo" src="/favicon.png" alt="Mayday" />
+                <div>
+                    <div class="brand-link">Mayday</div>
+                    <p class="mb-0 text-secondary">Twoje zgłoszenia serwisowe</p>
+                </div>
+            </div>
+            <button class="btn btn-outline-secondary" @onclick="Logout">Wyloguj</button>
+        </div>
+
+        <div class="section-header client-surface-card client-page-heading">
+            <div>
+                <h1>Twoje zgłoszenia</h1>
+                <p>Telefon: @Session.Current.DisplayName</p>
+            </div>
+        </div>
+
+        <div class="client-ticket-list">
+            @foreach (var ticket in _tickets)
+            {
+                <a class="ticket-row client-ticket-row client-ticket-card @(ticket.IsOpen ? string.Empty : "client-ticket-closed")" href="/client/ticket/@ticket.Id">
+                    <div>
+                        <strong>@ticket.TicketCode</strong>
+                        <div>@ticket.Brand @ticket.Model</div>
+                    </div>
+                    <div>
+                        <div>Przyjęto: @ticket.ReceivedAt.ToString("dd.MM.yyyy")</div>
+                        <div>Data realizacji: @(ticket.ExpectedCompletionDate?.ToString("dd.MM.yyyy") ?? "-")</div>
+                    </div>
+                    <div class="text-end">
+                        <div>@(ticket.IsOpen ? "W realizacji" : "Zamknięte")</div>
+                    </div>
+                </a>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private bool _ready;
+    private List<ServiceTicket> _tickets = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.EnsureLoadedAsync();
+        _ready = true;
+        if (Session.Current.IsCustomer && Session.Current.CustomerId.HasValue)
+        {
+            _tickets = await TicketService.GetCustomerTicketsAsync(Session.Current.CustomerId.Value);
+        }
+    }
+
+    private async Task Logout()
+    {
+        await Session.LogoutAsync();
+        Navigation.NavigateTo("/login-client");
+    }
+}

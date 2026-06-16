@@ -1,0 +1,22 @@
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+
+# Local publish/deploy output
+publish/
+artifacts/
+*.zip
+
+# Local database and uploaded files
+mayday.db
+mayday.db-shm
+mayday.db-wal
+wwwroot/uploads/
+data-protection-keys/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.user
+*.suo
